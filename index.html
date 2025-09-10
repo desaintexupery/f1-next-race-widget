@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scalable F1 Widget - Simple Fix</title>
+
+  <!-- Font links -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Coda:wght@800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700&display=swap" rel="stylesheet">
+
+  <style>
+    /* Responsive wrapper that maintains aspect ratio */
+    .widget-wrapper {
+      width: 100%;
+      max-width: 602px; /* Original cropped width */
+      aspect-ratio: 602 / 288; /* Original cropped aspect ratio */
+      position: relative;
+      overflow: hidden;
+      margin: auto;
+      min-width: 200px;
+    }
+
+    /* Widget keeps original dimensions but scales via transform */
+    .f1widget {
+      position: absolute;
+      width: 614px; /* Original width */
+      height: 300px; /* Original height */
+      top: -6px; /* Original crop offset */
+      left: -6px; /* Original crop offset */
+      margin: 0;
+      border: none !important;
+      transform-origin: top left;
+      transform: scale(var(--scale-factor));
+    }
+
+    /* Hide the circuit image */
+    .f1widget [class*="_race"] {
+      display: none !important;
+    }
+
+    /* Original countdown styling - unchanged */
+    .f1widget [class*="_timer_content"] {
+      display: flex !important;
+      justify-content: center !important;
+      align-items: center !important;
+      gap: 0.2em !important;
+    }
+
+    .f1widget [class*="_timer_days"],
+    .f1widget [class*="_timer_hours"],
+    .f1widget [class*="_timer_mins"],
+    .f1widget [class*="_timer_secs"] {
+      display: inline-flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      border: none !important;
+      padding-right: 0 !important;
+      text-align: center !important;
+    }
+
+    .f1widget [class*="_timer"] {
+      text-align: center !important;
+      left: 0 !important;
+      right: 0 !important;
+      margin: 0 auto !important;
+      top: 60% !important;
+      transform: translateY(-50%) !important;
+    }
+
+    /* Base font override - original settings */
+    .f1widget * {
+      font-family: 'Merriweather', serif !important;
+      font-weight: 700 !important;
+    }
+
+    /* Race title - original styling */
+    .f1widget [class*="_location"] {
+      font-family: "Coda", system-ui !important;
+      font-weight: 800 !important;
+      text-transform: uppercase !important;
+      white-space: nowrap !important;
+      font-size: 2 rem !important;
+      line-height: 1 !important;
+      display: inline-block;
+       top: 20% !important;
+      transform: translateY(28px);
+    }
+
+    /* Remove original branding */
+    .f1widget a[href*="f1widget.com"],
+    .f1widget > div > a,
+    .f1widget > a {
+      display: none !important;
+    }
+
+    /* F1 logo - original size */
+    .f1widget::after {
+      content: "";
+      position: absolute;
+      top: 0px;
+      left: 0;
+      right: 0;
+      margin: 0 auto;
+      width: 100px;
+      height: 100px;
+      background: url('https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fassets.stickpng.com%2Fimages%2F61fc02163cf0e70004222072.png&f=1&nofb=1&ipt=776562ccadacaab49588dfc9631801523ed2156c39670371217b4d36fcd677b0') no-repeat center center;
+      background-size: contain;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Hide the widget's built-in divider line */
+    .f1widget [class*="_divider"] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-wrapper">
+    <div class="f1widget">
+      <script src="https://www.f1widget.com/javascript/remote.js" async></script>
+      <script>
+        (window.f1widgets ||= []).push({
+          width: 614,
+          height: 300,
+          lang: "en"
+        });
+      </script>
+    </div>
+  </div>
+
+  <script>
+    function updateScale() {
+      const wrapper = document.querySelector('.widget-wrapper');
+      const widget = document.querySelector('.f1widget');
+      
+      if (!wrapper || !widget) return;
+      
+      // Calculate scale factor based on wrapper width vs original cropped width (602px)
+      const wrapperWidth = wrapper.getBoundingClientRect().width;
+      const scaleFactor = wrapperWidth / 602;
+      
+      // Apply the scale
+      widget.style.setProperty('--scale-factor', scaleFactor);
+    }
+
+    // Update scale on load and resize
+    window.addEventListener('load', updateScale);
+    window.addEventListener('resize', updateScale);
+    
+    // Also update after a delay to ensure F1 widget is loaded
+    setTimeout(updateScale, 1000);
+    
+    // Use ResizeObserver if available for more precise updates
+    if (window.ResizeObserver) {
+      const resizeObserver = new ResizeObserver(updateScale);
+      const wrapper = document.querySelector('.widget-wrapper');
+      if (wrapper) {
+        resizeObserver.observe(wrapper);
+      }
+    }
+  </script>
+</body>
+</html>
