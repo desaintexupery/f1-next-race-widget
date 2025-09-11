@@ -2,33 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Scalable F1 Widget - Simple Fix</title>
-
+  <title>Scalable F1 Widget - Heavily Cropped</title>
   <!-- Font links -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Coda:wght@800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700&display=swap" rel="stylesheet">
-
   <style>
-    /* Responsive wrapper that maintains aspect ratio */
+    /* Responsive wrapper; explicit height to crop the bottom */
     .widget-wrapper {
       width: 100%;
       max-width: 602px; /* Original cropped width */
-      aspect-ratio: 602 / 288; /* Original cropped aspect ratio */
       position: relative;
       overflow: hidden;
       margin: auto;
       min-width: 200px;
+
+      /* Vars controlling scale and crop (in original px) */
+      --scale-factor: 1;
+      --crop-bottom: 0px;
+
+      /* Height = (original height - crop) scaled */
+      height: calc((300px - var(--crop-bottom)) * var(--scale-factor));
     }
 
     /* Widget keeps original dimensions but scales via transform */
     .f1widget {
       position: absolute;
-      width: 614px; /* Original width */
+      width: 614px;  /* Original width */
       height: 300px; /* Original height */
-      top: -6px; /* Original crop offset */
-      left: -6px; /* Original crop offset */
+      top: -6px;     /* Original crop offset */
+      left: -6px;    /* Original crop offset */
       margin: 0;
       border: none !important;
       transform-origin: top left;
@@ -47,7 +51,6 @@
       align-items: center !important;
       gap: 0.2em !important;
     }
-
     .f1widget [class*="_timer_days"],
     .f1widget [class*="_timer_hours"],
     .f1widget [class*="_timer_mins"],
@@ -59,7 +62,6 @@
       padding-right: 0 !important;
       text-align: center !important;
     }
-
     .f1widget [class*="_timer"] {
       text-align: center !important;
       left: 0 !important;
@@ -84,7 +86,7 @@
       font-size: 2 rem !important;
       line-height: 1 !important;
       display: inline-block;
-       top: 20% !important;
+      top: 20% !important;
       transform: translateY(28px);
     }
 
@@ -134,32 +136,84 @@
   <script>
     function updateScale() {
       const wrapper = document.querySelector('.widget-wrapper');
-      const widget = document.querySelector('.f1widget');
-      
-      if (!wrapper || !widget) return;
-      
+      if (!wrapper) return;
+
       // Calculate scale factor based on wrapper width vs original cropped width (602px)
       const wrapperWidth = wrapper.getBoundingClientRect().width;
       const scaleFactor = wrapperWidth / 602;
-      
-      // Apply the scale
-      widget.style.setProperty('--scale-factor', scaleFactor);
+
+      // Apply the scale to the wrapper so children inherit it
+      wrapper.style.setProperty('--scale-factor', scaleFactor);
     }
 
-    // Update scale on load and resize
-    window.addEventListener('load', updateScale);
-    window.addEventListener('resize', updateScale);
-    
-    // Also update after a delay to ensure F1 widget is loaded
-    setTimeout(updateScale, 1000);
-    
-    // Use ResizeObserver if available for more precise updates
-    if (window.ResizeObserver) {
-      const resizeObserver = new ResizeObserver(updateScale);
+    function updateCrop() {
       const wrapper = document.querySelector('.widget-wrapper');
-      if (wrapper) {
-        resizeObserver.observe(wrapper);
+      const widget  = document.querySelector('.f1widget');
+      if (!wrapper || !widget) return;
+
+      // Current scale factor (inherited CSS var)
+      const sf = parseFloat(getComputedStyle(wrapper).getPropertyValue('--scale-factor')) || 1;
+
+      // Look for key visible elements to determine content bottom
+      const selectors = [
+        '[class*="_timer"]',
+        '[class*="_location"]'
+      ];
+
+      const widgetRect = widget.getBoundingClientRect();
+      let maxBottomScaled = 0;
+
+      for (const sel of selectors) {
+        const el = widget.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        const bottomRelScaled = r.bottom - widgetRect.top;
+        if (bottomRelScaled > maxBottomScaled) maxBottomScaled = bottomRelScaled;
       }
+
+      // If nothing found yet, keep existing crop
+      if (maxBottomScaled <= 0) return;
+
+      // Convert to original pixels (before transform scale) - MUCH more aggressive
+      const paddingOriginal = 2; // Minimal breathing room (was 8)
+      const desiredBottomOriginal = Math.min(
+        200,
+        Math.max(0, Math.ceil(maxBottomScaled / sf) + paddingOriginal)
+      );
+
+      // Compute how much to crop from the bottom in original px - much more aggressive
+      const cropBottom = Math.max(0, Math.min(300 - desiredBottomOriginal, 200)); // Increased cap from 120 to 200
+
+      // Set CSS variable (original pixel space)
+      wrapper.style.setProperty('--crop-bottom', cropBottom + 'px');
+    }
+
+    function updateAll() {
+      updateScale();
+      // Wait a frame so transforms/layout settle before measuring
+      requestAnimationFrame(updateCrop);
+    }
+
+    // Update on load and resize
+    window.addEventListener('load', updateAll);
+    window.addEventListener('resize', updateAll);
+
+    // Also update after delays to ensure F1 widget is loaded
+    setTimeout(updateAll, 600);
+    setTimeout(updateAll, 1200);
+
+    // Observe wrapper size changes
+    if (window.ResizeObserver) {
+      const wrapper = document.querySelector('.widget-wrapper');
+      const ro = new ResizeObserver(updateAll);
+      if (wrapper) ro.observe(wrapper);
+    }
+
+    // Observe DOM mutations inside the widget (content updates)
+    const widgetNode = document.querySelector('.f1widget');
+    if (window.MutationObserver && widgetNode) {
+      const mo = new MutationObserver(() => updateAll());
+      mo.observe(widgetNode, { childList: true, subtree: true, attributes: false });
     }
   </script>
 </body>
